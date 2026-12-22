@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Startpage</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔖</text></svg>">
+  <link rel="stylesheet" href="style.css" />
+  <!-- Optionales Standardlayout (in den Einstellungen exportierbar). Fehlt die Datei, gelten die eingebauten Standards. -->
+  <script src="defaults.js"></script>
+  <script>
+    // Standardlayout übernehmen: nur Werte, die in diesem Browser noch nicht gesetzt sind
+    try {
+      var defs = window.STARTPAGE_DEFAULTS;
+      if (defs && typeof defs === 'object') {
+        Object.keys(defs).forEach(function (k) {
+          if (localStorage.getItem(k) === null && typeof defs[k] === 'string') localStorage.setItem(k, defs[k]);
+        });
+      }
+    } catch (e) {}
+    // Vor dem ersten Zeichnen: Theme setzen (kein Aufblitzen) und Lade-Intro überspringen, wenn Animationen aus sind
+    try {
+      var th = localStorage.getItem('theme');
+      if (th) document.documentElement.setAttribute('data-theme', th);
+      var mo = localStorage.getItem('motion');
+      if (mo === '0' || (mo === null && matchMedia('(prefers-reduced-motion: reduce)').matches))
+        document.documentElement.classList.add('no-intro');
+    } catch (e) {}
+  </script>
+</head>
+<body>
+
+  <!-- LADE-INTRO (wird von script.js ausgeblendet und entfernt) -->
+  <div id="intro" class="intro" aria-hidden="true">
+    <div class="intro-inner">
+      <div class="intro-ring">
+        <svg viewBox="0 0 120 120">
+          <circle class="intro-track" cx="60" cy="60" r="52" />
+          <circle class="intro-arc"   cx="60" cy="60" r="52" />
+        </svg>
+        <span id="introTime" class="intro-time"></span>
+      </div>
+      <div class="intro-bar"><div id="introBarFill" class="intro-bar-fill"></div></div>
+    </div>
+  </div>
+
+  <button id="themeToggleBtn" onclick="toggleTheme()" data-i18n-title="themeTitle">🌑</button>
+  <div class="settings-icon" onclick="openSettings()" data-i18n-title="settingsTitle">⚙️</div>
+  <button id="gameBtn"      class="fw-btn" onclick="fwToggle('games')"     data-i18n-title="games">⊞</button>
+  <button id="calcBtn"      class="fw-btn" onclick="fwToggle('calc')"      data-i18n-title="calc">∑</button>
+  <button id="stopwatchBtn" class="fw-btn" onclick="fwToggle('stopwatch')" data-i18n-title="stopwatch">◷</button>
+  <button id="wordsBtn"     class="fw-btn" onclick="fwToggle('words')"     data-i18n-title="words">Aa</button>
+  <button id="gravityBtn"   class="fw-btn" onclick="gravityToggle()"     data-i18n-title="gravity">⇊</button>
+
+  <div class="top-clock">
+    <div id="flipClock" class="flip-clock"></div>
+    <div class="seconds-bar-wrap"><div id="secondsBar" class="seconds-bar"></div></div>
+    <p id="dateDisplay" class="date-display"></p>
+    <p id="greeting" class="greeting"></p>
+  </div>
+
+  <div class="bookmark-search-wrap">
+    <span class="bm-search-icon">🔍</span>
+    <input id="bookmarkSearch" type="text" data-i18n-ph="bmSearch" autocomplete="off" spellcheck="false" />
+    <button class="bm-search-clear" id="bookmarkSearchClear" tabindex="-1">×</button>
+  </div>
+
+  <div class="container">
+
+    <!-- LINKE SPALTE: Wetterwoche + Bild + Bus + Notizen -->
+    <div class="left-column">
+      <div id="weatherWeek" class="weather-week"></div>
+      <div class="image-section">
+        <img src="pic.png" alt="pic" />
+      </div>
+      <div id="busWidget" class="bus-widget">
+        <div class="bus-widget-title"><span class="em">🚌</span> B2 → Rohr Unterdorf</div>
+        <div class="bus-rows"><span class="bus-loading" data-i18n="loading"></span></div>
+      </div>
+      <textarea id="notesArea" class="notes-area" data-i18n-ph="notes"></textarea>
+    </div>
+
+    <!-- MITTLERE SPALTE: Bookmarks + Tasks -->
+    <div class="center-section">
+      <div id="bookmarksGrid" class="bookmarks-grid"></div>
+      <div class="tasks-container">
+        <h3 class="tasks-title" data-i18n="tasks"></h3>
+        <div id="tasksList" class="tasks-list"></div>
+        <div class="task-input-container">
+          <input type="text" id="taskInput" data-i18n-ph="taskInput" />
+          <button onclick="addTask()">+</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECHTE SPALTE: Kalender + Bild -->
+    <div class="right-column">
+      <div class="calendar-section">
+        <div class="calendar-kw" id="calendarKW"></div>
+        <div class="calendar-header">
+          <button class="calendar-nav-btn" onclick="prevMonth()">←</button>
+          <h2 id="calendarTitle"></h2>
+          <button class="calendar-nav-btn" onclick="nextMonth()">→</button>
+        </div>
+        <div class="calendar-weekdays">
+          <div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+        </div>
+        <div id="calendarGrid" class="calendar-grid"></div>
+        <div id="holidayInfo" class="holiday-info"></div>
+        <div id="nextHolidayCountdown" class="next-holiday-countdown"></div>
+      </div>
+      <div class="image2-container">
+        <img src="pic2.png" alt="Abstract Image" />
+      </div>
+    </div>
+
+  </div>
+
+  <div class="quote-bar">
+    <p class="quote-text">
+      <span id="quoteText"></span><span id="quoteAuthor" class="quote-author"></span>
+    </p>
+    <button class="quote-reroll" id="quoteReroll" data-i18n-title="newQuote">↻</button>
+  </div>
+
+  <!-- FLOATING WINDOW: SETTINGS -->
+  <div id="win-settings" class="fwin" data-w="520" data-h="580">
+    <div class="fw-titlebar">
+      <span class="fw-title-text">⚙️ <span data-i18n="settingsTitle"></span></span>
+      <div class="fw-controls">
+        <button class="gwc gwc-min"   onclick="fwMin('settings')"   title="Minimieren">─</button>
+        <button class="gwc gwc-max"   onclick="fwMax('settings')"   title="Maximieren">□</button>
+        <button class="gwc gwc-close" onclick="fwClose('settings')" title="Schliessen">✕</button>
+      </div>
+    </div>
+    <div class="fw-body fw-hide-min settings-body">
+      <div class="settings-content-wrapper">
+        <div class="settings-section">
+          <h3 data-i18n="language"></h3>
+          <div class="toggle-option">
+            <span data-i18n="language"></span>
+            <div class="lang-switch">
+              <button class="lang-btn" data-lang="de" onclick="setLanguage('de')">DE</button>
+              <button class="lang-btn" data-lang="en" onclick="setLanguage('en')">EN</button>
+            </div>
+          </div>
+        </div>
+        <div class="settings-section">
+          <h3 data-i18n="motion"></h3>
+          <div class="toggle-option">
+            <span data-i18n="motionLabel"></span>
+            <div id="motionToggle" class="toggle-switch" onclick="setMotion(!motionOn)">
+              <div class="toggle-slider"></div>
+            </div>
+          </div>
+          <div class="toggle-option">
+            <span data-i18n="pullLabel"></span>
+            <div id="pullToggle" class="toggle-switch" onclick="setPull(!pullOn)">
+              <div class="toggle-slider"></div>
+            </div>
+          </div>
+        </div>
+        <div class="settings-section">
+          <h3 data-i18n="clockFormat"></h3>
+          <div class="toggle-option">
+            <span data-i18n="hour24"></span>
+            <div id="clockToggle" class="toggle-switch" onclick="toggleClockFormat()">
+              <div class="toggle-slider"></div>
+            </div>
+          </div>
+          <div class="toggle-option">
+            <span data-i18n="workEnd"></span>
+            <input id="workEndInput" class="time-input" type="time" onchange="setWorkEnd(this.value)" />
+          </div>
+        </div>
+        <div class="settings-section">
+          <h3 data-i18n="manageBm"></h3>
+          <div class="toggle-option">
+            <span data-i18n="linkStatusLabel"></span>
+            <div id="linkStatusToggle" class="toggle-switch" onclick="setLinkStatus(!linkStatusOn)">
+              <div class="toggle-slider"></div>
+            </div>
+          </div>
+          <div id="bookmarkSettings"></div>
+          <div class="add-bookmark-form" style="margin-bottom:0.5rem;">
+            <input id="bookmarkImportFile" type="file" accept=".json,application/json,.html,text/html" />
+            <button type="button" onclick="importBookmarksFromFile()" data-i18n="importBm"></button>
+          </div>
+          <p class="settings-hint" data-i18n="importHint"></p>
+          <div class="defaults-actions" style="margin-bottom:1rem;">
+            <button type="button" class="btn-defaults" onclick="exportBookmarks()" data-i18n="exportBm"></button>
+          </div>
+          <button class="btn-add-category" onclick="addCategory()" data-i18n="addCategory"></button>
+        </div>
+        <div class="settings-section">
+          <h3 data-i18n="defaultsTitle"></h3>
+          <p class="settings-hint" data-i18n="defaultsHint"></p>
+          <div class="defaults-actions">
+            <button type="button" class="btn-defaults" onclick="exportDefaults()" data-i18n="saveDefaults"></button>
+            <button type="button" class="btn-defaults btn-defaults-reset" onclick="resetToDefaults()" data-i18n="resetDefaults"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Nur lokal vorhanden (privat): eingebaute Standard-Bookmarks -->
+  <script src="bookmarks.private.js"></script>
+  <script src="script.js"></script>
+
+  <!-- FLOATING WINDOW: WETTER -->
+  <div id="win-weather" class="fwin" data-w="560" data-h="620">
+    <div class="fw-titlebar">
+      <span class="fw-title-text" id="weatherModalTitle">🌤️ <span data-i18n="weatherToday"></span></span>
+      <div class="fw-controls">
+        <button class="gwc gwc-min"   onclick="fwMin('weather')"   title="Minimieren">─</button>
+        <button class="gwc gwc-max"   onclick="fwMax('weather')"   title="Maximieren">□</button>
+        <button class="gwc gwc-close" onclick="fwClose('weather')" title="Schliessen">✕</button>
+      </div>
+    </div>
+    <div class="fw-body fw-hide-min weather-body">
+      <div id="weatherModalBody" class="weather-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- FLOATING WINDOW: GAMES -->
+  <div id="win-games" class="fwin" data-w="560" data-h="660">
+    <div class="fw-titlebar">
+      <span class="fw-title-text">🎮 <span data-i18n="games"></span></span>
+      <div class="fw-controls">
+        <button class="gwc gwc-min"   onclick="fwMin('games')"   title="Minimieren">─</button>
+        <button class="gwc gwc-max"   onclick="fwMax('games')"   title="Maximieren">□</button>
+        <button class="gwc gwc-close" onclick="fwClose('games')" title="Schliessen">✕</button>
+      </div>
+    </div>
+    <div class="game-tabs-bar fw-hide-min">
+      <button class="gtab active" data-game="minesweeper" onclick="switchGameTab('games','minesweeper')">💣 Mines</button>
+      <button class="gtab" data-game="tictactoe" onclick="switchGameTab('games','tictactoe')">⭕ TicTacToe</button>
+      <button class="gtab" data-game="g2048"     onclick="switchGameTab('games','g2048')">🔢 2048</button>
+      <button class="gtab" data-game="snake"     onclick="switchGameTab('games','snake')">🐍 Snake</button>
+      <button class="gtab" data-game="memory"    onclick="switchGameTab('games','memory')">🃏 Memory</button>
+      <button class="gtab" data-game="sudoku"    onclick="switchGameTab('games','sudoku')">🔡 Sudoku</button>
+      <button class="gtab" data-game="tetris"    onclick="switchGameTab('games','tetris')">🧱 Tetris</button>
+      <button class="gtab" data-game="chess"     onclick="switchGameTab('games','chess')">♞ Schach</button>
+    </div>
+    <div class="game-body fw-hide-min">
+      <div id="gpanel-minesweeper" class="gpanel active"></div>
+      <div id="gpanel-tictactoe"   class="gpanel"></div>
+      <div id="gpanel-g2048"       class="gpanel"></div>
+      <div id="gpanel-snake"       class="gpanel"></div>
+      <div id="gpanel-memory"      class="gpanel"></div>
+      <div id="gpanel-sudoku"      class="gpanel"></div>
+      <div id="gpanel-tetris"      class="gpanel"></div>
+      <div id="gpanel-chess"       class="gpanel"></div>
+    </div>
+  </div>
+
+  <!-- FLOATING WINDOW: WORTSPIELE -->
+  <div id="win-words" class="fwin" data-w="470" data-h="600">
+    <div class="fw-titlebar">
+      <span class="fw-title-text">Aa <span data-i18n="words"></span></span>
+      <div class="fw-controls">
+        <button class="gwc gwc-min"   onclick="fwMin('words')"   title="Minimieren">─</button>
+        <button class="gwc gwc-max"   onclick="fwMax('words')"   title="Maximieren">□</button>
+        <button class="gwc gwc-close" onclick="fwClose('words')" title="Schliessen">✕</button>
+      </div>
+    </div>
+    <div class="game-tabs-bar fw-hide-min">
+      <button class="gtab active" data-game="wordle" onclick="switchGameTab('words','wordle')">📝 Wordle</button>
+      <button class="gtab" data-game="hangman" onclick="switchGameTab('words','hangman')">🪢 Hangman</button>
+      <button class="gtab" data-game="anagram" onclick="switchGameTab('words','anagram')">🔀 Anagramm</button>
+      <button class="gtab" data-game="typing"  onclick="switchGameTab('words','typing')">⌨️ Tippen</button>
+    </div>
+    <div class="game-body fw-hide-min">
+      <div id="gpanel-wordle"  class="gpanel active"></div>
+      <div id="gpanel-hangman" class="gpanel"></div>
+      <div id="gpanel-anagram" class="gpanel"></div>
+      <div id="gpanel-typing"  class="gpanel"></div>
+    </div>
+  </div>
+
+  <!-- FLOATING WINDOW: TASCHENRECHNER -->
+  <div id="win-calc" class="fwin" data-w="300" data-h="470">
+    <div class="fw-titlebar">
+      <span class="fw-title-text">∑ <span data-i18n="calcShort"></span></span>
+      <div class="fw-controls">
+        <button class="gwc gwc-min"   onclick="fwMin('calc')"   title="Minimieren">─</button>
+        <button class="gwc gwc-max"   onclick="fwMax('calc')"   title="Maximieren">□</button>
+        <button class="gwc gwc-close" onclick="fwClose('calc')" title="Schliessen">✕</button>
+      </div>
+    </div>
+    <div class="fw-body fw-hide-min calc-body">
+      <div class="calc-history" id="calcHistory"></div>
+      <div class="calc-display">
+        <div class="calc-expr" id="calcExpr">&nbsp;</div>
+        <div class="calc-value" id="calcValue">0</div>
+      </div>
+      <div class="calc-keys" id="calcKeys"></div>
+    </div>
+  </div>
+
+  <!-- FLOATING WINDOW: STOPPUHR -->
+  <div id="win-stopwatch" class="fwin" data-w="320" data-h="400">
+    <div class="fw-titlebar">
+      <span class="fw-title-text">◷ <span data-i18n="stopwatch"></span></span>
+      <div class="fw-controls">
+        <button class="gwc gwc-min"   onclick="fwMin('stopwatch')"   title="Minimieren">─</button>
+        <button class="gwc gwc-max"   onclick="fwMax('stopwatch')"   title="Maximieren">□</button>
+        <button class="gwc gwc-close" onclick="fwClose('stopwatch')" title="Schliessen">✕</button>
+      </div>
+    </div>
+    <div class="fw-body fw-hide-min sw-body">
+      <div class="sw-display" id="swDisplay">00:00<span class="sw-ms">.00</span></div>
+      <div class="sw-controls">
+        <button class="sw-btn sw-start" id="swStartBtn" onclick="swToggle()">Start</button>
+        <button class="sw-btn" id="swLapBtn" onclick="swLap()" disabled data-i18n="swLap"></button>
+        <button class="sw-btn" id="swResetBtn" onclick="swReset()" disabled data-i18n="swReset"></button>
+      </div>
+      <div class="sw-hint" data-i18n="swHint"></div>
+      <div class="sw-laps" id="swLaps"></div>
+    </div>
+  </div>
+
+  <!-- SEARCH OVERLAY -->
+  <div id="searchOverlay" class="search-overlay">
+    <div class="search-box">
+      <div class="search-engines">
+        <button class="search-engine active" data-engine="google">Google</button>
+        <button class="search-engine" data-engine="wiki">Wikipedia</button>
+        <button class="search-engine" data-engine="internal">IT-Wiki</button>
+      </div>
+      <div class="search-input-row">
+        <span class="search-icon">🔍</span>
+        <input id="searchInput" type="text" data-i18n-ph="search" autocomplete="off" />
+      </div>
+    </div>
+  </div>
+</body>
+</html>

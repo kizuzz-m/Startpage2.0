@@ -1,0 +1,11 @@
+// Cloudflare Worker: Startseite (statische Dateien aus diesem Ordner) + Online-Schach (Durable Object)
+// Wird von Cloudflare "Workers Builds" aus dem GitHub-Repo gebaut – Deploy-Befehl: npx wrangler deploy
+// Welche Dateien NICHT veröffentlicht werden, steht in .assetsignore
+{
+  "name": "startpage",
+  "main": "cloudflare/src/index.js",
+  "compatibility_date": "2025-09-01",
+  "assets": { "directory": "./", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "CHESS", "class_name": "ChessRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChessRoom"] }]
+}
